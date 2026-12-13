@@ -7,13 +7,14 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"fmt"
-	"github.com/DIMO-Network/edge-network/internal/hooks"
 	"math/big"
 	"net/http"
 	"os"
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/DIMO-Network/edge-network/internal/hooks"
 
 	dimoConfig "github.com/DIMO-Network/edge-network/config"
 	"github.com/google/uuid"

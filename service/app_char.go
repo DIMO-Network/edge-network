@@ -42,7 +42,7 @@ func (c *Char) Interface() string {
 }
 
 func (c *Char) GetProperties() bluez.Properties {
-	descr := []dbus.ObjectPath{}
+	descr := make([]dbus.ObjectPath, 0, len(c.descr))
 	for dpath := range c.descr {
 		descr = append(descr, dpath)
 	}

@@ -61,7 +61,7 @@ type settingsStore struct {
 }
 
 func (ts *settingsStore) DeleteAllSettings() error {
-	var errs []error
+	errs := make([]error, 0, 7)
 	// Call each method and collect any errors
 	errs = append(errs, ts.deleteConfig(VINLoggerFile))
 	errs = append(errs, ts.deleteConfig(PIDConfigFile))

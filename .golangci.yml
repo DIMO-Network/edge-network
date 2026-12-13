@@ -11,6 +11,16 @@ linters:
     - staticcheck
     - unused
     - zerologlint
+  settings:
+    staticcheck:
+      checks: ["all", "-QF*"]
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
 formatters:
   enable:
     - goimports
