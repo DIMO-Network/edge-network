@@ -1,6 +1,6 @@
 module github.com/DIMO-Network/edge-network
 
-go 1.23
+go 1.27
 
 require (
 	github.com/DIMO-Network/shared v0.12.4

@@ -34,7 +34,7 @@ func (s *Service) Interface() string {
 
 func (s *Service) GetProperties() bluez.Properties {
 
-	chars := []dbus.ObjectPath{}
+	chars := make([]dbus.ObjectPath, 0, len(s.chars))
 	for cpath := range s.chars {
 		chars = append(chars, cpath)
 	}
