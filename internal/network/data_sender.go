@@ -74,6 +74,40 @@ func NewDataSender(unitID uuid.UUID, addr common.Address, logger zerolog.Logger,
 	}
 }
 
+// clientTLSConfig builds the TLS configuration for the broker. The client
+// certificate is not read here: it is read on every handshake, so a renewal
+// written to disk is picked up without a restart, and a pair that is missing,
+// mismatched or expired returns an error from the handshake instead of a zero
+// tls.Certificate. crypto/tls sends a zero certificate as an empty Certificate
+// message, which the broker answers with certificate_required, and paho then
+// retries forever with the same dead certificate (issue #125).
+func clientTLSConfig(certPath, keyPath string, roots *x509.CertPool) *tls.Config {
+	return &tls.Config{
+		RootCAs:              roots,
+		GetClientCertificate: clientCertificate(certPath, keyPath, time.Now),
+	}
+}
+
+// clientCertificate returns the client certificate for one handshake. now is a
+// parameter so a test can put the clock past the certificate's NotAfter.
+func clientCertificate(certPath, keyPath string, now func() time.Time) func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+	return func(*tls.CertificateRequestInfo) (*tls.Certificate, error) {
+		cert, err := tls.LoadX509KeyPair(certPath, keyPath)
+		if err != nil {
+			return nil, fmt.Errorf("load client certificate %s and key %s: %w", certPath, keyPath, err)
+		}
+		leaf, err := x509.ParseCertificate(cert.Certificate[0])
+		if err != nil {
+			return nil, fmt.Errorf("parse client certificate %s: %w", certPath, err)
+		}
+		if now().After(leaf.NotAfter) {
+			return nil, fmt.Errorf("client certificate %s expired at %s", certPath, leaf.NotAfter.UTC().Format(time.RFC3339))
+		}
+		cert.Leaf = leaf
+		return &cert, nil
+	}
+}
+
 // setupMqttConnection establishes a connection to the MQTT broker based on the provided configuration.
 // The function configures the MQTT client options, sets up the file store for message buffering,
 // and handles the TLS configuration if a secure connection is required.
@@ -115,20 +149,11 @@ func setupMqttConnection(conf config.Config, addr common.Address, logger zerolog
 		caCertPool := x509.NewCertPool()
 		caCertPool.AppendCertsFromPEM(caCert)
 
-		// Load client certificate and private key
-		cert, err := tls.LoadX509KeyPair(conf.Services.Ca.CertPath, conf.Services.Ca.PrivateKeyPath)
-		if err != nil {
-			logger.Error().Err(err).Msg("failed to load client certificate and private key")
-		}
-
-		// Create TLS configuration
-		tlsConfig := &tls.Config{
-			RootCAs:      caCertPool,
-			Certificates: []tls.Certificate{cert},
-		}
-
-		// Create MQTT client options with TLS configuration
-		opts.SetTLSConfig(tlsConfig)
+		// Create MQTT client options with TLS configuration. The client
+		// certificate is read on every handshake, so a renewal on disk takes
+		// effect on the next reconnect, and a pair that cannot be loaded aborts
+		// the connect with its error instead of presenting an empty certificate.
+		opts.SetTLSConfig(clientTLSConfig(conf.Services.Ca.CertPath, conf.Services.Ca.PrivateKeyPath, caCertPool))
 	}
 	// Create and start a client
 	client := mqtt.NewClient(opts)
